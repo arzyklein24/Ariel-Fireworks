@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage items</title><link rel="stylesheet" href="style.css"></head><body><main>
+<p><a href="index.html" style="color:#111">Back to price list</a></p>
+<h1>Manage items</h1>
+<form id="f">
+<input id="nm" placeholder="Item name" required>
+<input id="ct" placeholder="Category (example: Fountain)" required>
+<input id="pr" placeholder="Price (example: 350 or 90/100)" required>
+<label>Picture <input id="pic" type="file" accept="image/*"></label>
+<button id="save">Add item</button>
+</form>
+<div class="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search"><button id="dl" type="button">Download products.json</button></div>
+<div class="grid" id="grid"></div>
+</main><script src="common.js"></script><script>
+let items=[],editing=null;
+function shrink(file){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const s=Math.min(1,500/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.75))};i.onerror=no;i.src=URL.createObjectURL(file)})}
+function show(){
+  grid.replaceChildren(...items.filter(p=>matches(p,q.value)).map(p=>{
+    const a=card(p),row=document.createElement('div');
+    const e=document.createElement('button'),d=document.createElement('button');
+    e.textContent='Edit';d.textContent='Delete';
+    e.onclick=()=>{editing=p;nm.value=p.name;ct.value=p.category;pr.value=p.price;save.textContent='Save changes';scrollTo(0,0)};
+    d.onclick=()=>{if(confirm('Delete '+p.name+'?')){items.splice(items.indexOf(p),1);if(editing===p){editing=null;f.reset();save.textContent='Add item'}saveDraft(items);show()}};
+    row.append(e,d);a.append(row);return a}));
+}
+f.onsubmit=async ev=>{
+  ev.preventDefault();
+  let image=editing?editing.image:'';
+  try{if(pic.files[0])image=await shrink(pic.files[0])}catch{return alert('That picture cannot be read. Use a JPG or PNG.')}
+  const p={name:nm.value.trim(),category:ct.value.trim(),price:pr.value.trim(),image};
+  if(editing)items[items.indexOf(editing)]=p;else items.unshift(p);
+  editing=null;f.reset();save.textContent='Add item';q.value='';saveDraft(items);show();
+};
+dl.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items,null,1)],{type:'application/json'}));a.download='products.json';a.click()};
+q.oninput=show;
+loadItems().then(d=>{items=d;show()}).catch(()=>alert('Could not load products.json. Open this page with Live Server or your Vercel link.'));
+</script></body></html>
